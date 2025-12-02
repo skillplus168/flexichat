@@ -1,0 +1,22 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[standard]>=0.122.1",
+    "httpx>=0.28.1",
+    "langchain>=1.1.0",
+    "langchain-anthropic>=1.2.0",
+    "langchain-community>=0.4.1",
+    "langchain-google-genai>=3.2.0",
+    "langchain-openai>=1.1.0",
+    "passlib[bcrypt,brcrypt]>=1.7.4",
+    "pydantic>=2.12.5",
+    "pydantic-settings>=2.12.0",
+    "pymongo>=4.15.4",
+    "python-dotenv>=1.2.1",
+    "python-jose[cryptography]>=3.5.0",
+    "uvicorn>=0.38.0",
+]
