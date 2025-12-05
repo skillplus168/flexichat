@@ -1,9 +1,12 @@
+# app/core/orchestrator.py
+
 from typing import Optional, Dict, Any
 from datetime import datetime
 
 from app.core.llm_service import llm_service
 from app.core.conversation import conversation_manager
 from app.services.storage import storage
+from app.services.rag_service import rag_service
 from app.models.domain import Message
 
 
@@ -17,6 +20,7 @@ class ChatbotOrchestrator:
         self.llm_service = llm_service
         self.conversation_manager = conversation_manager
         self.storage = storage
+        self.rag_service = rag_service
     
     async def process_message(
         self,
@@ -76,7 +80,45 @@ class ChatbotOrchestrator:
             conversation=conversation,
             config=bot_config.conversation_config
         )
+
+        # 6.5. RAG: Retrieve relevant context if enabled
+        rag_context = ""
+        sources = []
+
+
+        print(f"\n🔍 RAG DEBUG:")
+        print(f"  Bot ID: {bot_id}")
+        print(f"  RAG Config exists: {bot_config.rag_config is not None}")
+        print(f"  RAG Enabled: {bot_config.rag_config.enabled if bot_config.rag_config else False}")
+
+        if bot_config.rag_config and bot_config.rag_config.enabled:
+            print(f"  ✅ RAG is enabled, attempting retrieval...")
+            try:
+                documents, sources = await self.rag_service.retrieve_context(
+                    bot_id=bot_id,
+                    query=user_message
+                )
+                print(f"  Documents found: {len(documents)}")
+                print(f"  Sources found: {len(sources)}")
+                if documents:
+                    rag_context = self.rag_service.format_context(documents)
+                    print(f"  Context length: {len(rag_context)} chars")
+                else:
+                    print(f"  ⚠️  No documents retrieved!")                    
+            except Exception as e:
+                print(f"RAG retrieval failed: {str(e)}")
+        # Continue without RAG 
+
+        # 7. Prepare system prompt with RAG context
+        system_prompt = bot_config.system_prompt
         
+        if rag_context and bot_config.rag_system_prompt:
+            # Use RAG-specific system prompt with context
+            system_prompt = f"{bot_config.rag_system_prompt}\n\nContext:\n{rag_context}"
+        elif rag_context:
+            # Append context to regular system prompt
+            system_prompt = f"{system_prompt}\n\nUse the following context to answer the question:\n{rag_context}"
+
         # 7. Generate response using LLM
         try:
             bot_response_content = await self.llm_service.generate_with_retry(
@@ -96,11 +138,23 @@ class ChatbotOrchestrator:
             conversation_id=conversation.conversation_id,
             role="assistant",
             content=bot_response_content,
-            metadata={"model": bot_config.llm_config.model_name}
+            metadata={
+                "model": bot_config.llm_config.model_name,
+                "rag_enabled": bot_config.rag_config and bot_config.rag_config.enabled,
+                "sources_count": len(sources) if sources else 0                
+                }
         )
-        
+        if sources:
+            assistant_msg.sources = sources
+            print(f"  📎 Sources attached to message: {len(sources)}")
+            print(f"  Assistant message sources field: {assistant_msg.sources}")
+        else:
+            print(f"  ⚠️  No sources to attach")
+            
         # 9. Add assistant message to conversation
+        print(f"  Saving message to MongoDB...")
         await self.storage.add_message(conversation.conversation_id, assistant_msg)
+        print(f"  ✅ Message saved")
         
         # 10. Check if history needs truncation
         if self.conversation_manager.should_truncate_history(

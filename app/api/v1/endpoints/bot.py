@@ -1,3 +1,5 @@
+# app/api/v1/endpoints/router.py
+
 from fastapi import APIRouter, HTTPException, status
 from typing import List
 
@@ -9,8 +11,11 @@ from app.models.schemas import (
 )
 from app.models.domain import (
     BotConfiguration, 
-    ModelConfig, 
-    ConversationConfig
+    ModelConfig,
+    ConversationConfig,
+    RAGConfig,
+    VectorStore,
+    EmbeddingProvider    
 )
 from app.services.storage import storage
 
@@ -45,19 +50,38 @@ async def create_bot(request: CreateBotRequest):
             max_history_length=request.max_history_length,
             memory_window=request.memory_window
         )
-        
+
+        # Build RAG config if enabled
+        rag_config = None
+        if request.enable_rag:
+            rag_config = RAGConfig(
+                enabled=True,
+                vector_store=VectorStore.CHROMA,
+                embedding_provider=EmbeddingProvider.SENTENCE_TRANSFORMERS,
+                embedding_model=request.embedding_model,
+                chunk_size=request.chunk_size,
+                chunk_overlap=request.chunk_overlap,
+                top_k=request.top_k
+            )
+
         # Create bot configuration
         bot_config = BotConfiguration(
             bot_name=request.bot_name,
             bot_type=request.bot_type,
             description=request.description,
             llm_config=model_cfg,
+            rag_config=rag_config,
             conversation_config=conversation_config,
             system_prompt=request.system_prompt,
+            rag_system_prompt=request.rag_system_prompt,
             greeting_message=request.greeting_message,
             fallback_response=request.fallback_response or "I'm not sure how to help with that."
         )
-        
+
+        # DEBUG: Print to check
+        print(f"DEBUG: RAG Config = {bot_config.rag_config}")
+        print(f"DEBUG: RAG Enabled = {bot_config.rag_config.enabled if bot_config.rag_config else 'None'}")
+                
         # Save to database
         created_bot = await storage.create_bot(bot_config)
         

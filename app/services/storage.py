@@ -1,3 +1,5 @@
+# app/services/storage.py
+
 from pymongo import AsyncMongoClient, ASCENDING
 from typing import Optional, List
 from datetime import datetime
@@ -101,6 +103,12 @@ class StorageService:
     
     async def add_message(self, conversation_id: str, message: Message) -> bool:
         """Add message to conversation"""
+        # Debug: Check what we're saving
+        msg_dict = message.model_dump()
+        # print(f"\n💾 STORAGE DEBUG:")
+        # print(f"  Message role: {msg_dict['role']}")
+        # print(f"  Has sources in dict: {'sources' in msg_dict}")
+        # print(f"  Sources value: {msg_dict.get('sources')}")        
         result = await self.db.conversations.update_one(
             {"conversation_id": conversation_id},
             {

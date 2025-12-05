@@ -1,3 +1,5 @@
+# app/api/v1/endpoints/chat.py
+
 from fastapi import APIRouter, HTTPException, status
 from typing import Dict, Any
 

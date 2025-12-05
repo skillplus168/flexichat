@@ -8,3 +8,12 @@ wheels/
 
 # Virtual environments
 .venv
+
+#RAG
+data/
+
+#VS Code
+.vscode
+
+#test file
+test*.py

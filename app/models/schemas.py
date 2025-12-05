@@ -1,3 +1,5 @@
+# app/models/schemas.py
+
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
 from datetime import datetime
@@ -21,7 +23,15 @@ class CreateBotRequest(BaseModel):
     system_prompt: str = Field(..., min_length=10)
     greeting_message: Optional[str] = None
     fallback_response: Optional[str] = None
-    
+
+    # RAG config
+    enable_rag: bool = False
+    rag_system_prompt: Optional[str] = None
+    chunk_size: int = Field(default=1000, ge=100, le=4000)
+    chunk_overlap: int = Field(default=200, ge=0, le=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    embedding_model: str = "all-MiniLM-L6-v2"
+
     # Conversation config
     max_history_length: int = Field(default=10, ge=1, le=50)
     memory_window: int = Field(default=5, ge=1, le=20)
@@ -32,12 +42,16 @@ class CreateBotRequest(BaseModel):
                 "bot_name": "Python Instructor",
                 "bot_type": "instructor",
                 "description": "Teaches Python programming",
-                "provider": "anthropic",
-                "model_name": "claude-sonnet-4-20250514",
+                "provider": "google",
+                "model_name": "gemini-2.0-flash",
                 "temperature": 0.6,
                 "max_tokens": 2000,
                 "system_prompt": "You are a patient Python programming instructor. Explain concepts clearly with examples.",
-                "greeting_message": "Hi! I'm your Python instructor. What would you like to learn today?"
+                "greeting_message": "Hi! I'm your Python instructor. What would you like to learn today?",
+                "enable_rag": True,
+                "rag_system_prompt": "Answer based on the provided course materials. If unsure, say so.",
+                "chunk_size": 1000,
+                "top_k": 5                
             }
         }
 
@@ -92,6 +106,7 @@ class ChatResponse(BaseModel):
     message_id: str
     bot_response: str
     timestamp: datetime
+    sources: Optional[List[Dict[str, Any]]] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 

@@ -1,3 +1,5 @@
+# app/core/conversation.py
+
 from typing import List, Dict, Optional
 from app.models.domain import Conversation, Message, ConversationConfig
 
